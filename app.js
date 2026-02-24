@@ -50,14 +50,10 @@ function imgFor(seed) {
   return `https://images.unsplash.com/photo-${seed}?auto=format&fit=crop&w=1200&q=80`;
 }
 
-// 🔥 Now each profile has multiple photos
+// Multiple photos per profile
 function generateProfiles(count = 12) {
   const profiles = [];
   for (let i = 0; i < count; i++) {
-    const photo1 = sample(UNSPLASH_SEEDS);
-    const photo2 = sample(UNSPLASH_SEEDS);
-    const photo3 = sample(UNSPLASH_SEEDS);
-
     profiles.push({
       id: `p_${i}_${Date.now().toString(36)}`,
       name: sample(FIRST_NAMES),
@@ -67,9 +63,9 @@ function generateProfiles(count = 12) {
       bio: sample(BIOS),
       tags: pickTags(),
       photos: [
-        imgFor(photo1),
-        imgFor(photo2),
-        imgFor(photo3),
+        imgFor(sample(UNSPLASH_SEEDS)),
+        imgFor(sample(UNSPLASH_SEEDS)),
+        imgFor(sample(UNSPLASH_SEEDS))
       ],
       photoIndex: 0
     });
@@ -147,7 +143,6 @@ function resetDeck() {
 // -------------------
 // Swipe + Double Tap Logic
 // -------------------
-
 let startX = 0;
 let startY = 0;
 let lastTap = 0;
@@ -175,6 +170,7 @@ function removeTopCard(direction) {
 
   setTimeout(() => {
     card.remove();
+    attachCardInteraction();   // ✅ Reattach to next card
   }, 400);
 }
 
@@ -193,7 +189,6 @@ function superLike() {
   removeTopCard("up");
 }
 
-// 🔥 Double tap now changes photo
 function nextPhoto(card) {
   const profileId = card.dataset.id;
   const profile = profiles.find(p => p.id === profileId);
@@ -209,6 +204,8 @@ function attachCardInteraction() {
   if (!card) return;
 
   card.addEventListener("pointerdown", (e) => {
+    card.setPointerCapture(e.pointerId);   // ✅ Capture pointer
+
     startX = e.clientX;
     startY = e.clientY;
 
@@ -220,6 +217,8 @@ function attachCardInteraction() {
   });
 
   card.addEventListener("pointerup", (e) => {
+    card.releasePointerCapture(e.pointerId);  // ✅ Release capture
+
     const deltaX = e.clientX - startX;
     const deltaY = e.clientY - startY;
 
@@ -231,12 +230,15 @@ function attachCardInteraction() {
       superLike();
     }
   });
+
+  card.addEventListener("pointercancel", (e) => {
+    card.releasePointerCapture(e.pointerId);
+  });
 }
 
 // -------------------
 // Button Controls
 // -------------------
-
 likeBtn.addEventListener("click", like);
 nopeBtn.addEventListener("click", reject);
 superLikeBtn.addEventListener("click", superLike);
