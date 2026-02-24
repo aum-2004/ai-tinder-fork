@@ -44,13 +44,19 @@ const UNSPLASH_SEEDS = [
   "1531123897727-8f129e1688ce",
 ];
 
-function sample(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
-function pickTags() { return Array.from(new Set(Array.from({length:4}, ()=>sample(TAGS)))); }
+function sample(arr) { 
+  return arr[Math.floor(Math.random() * arr.length)]; 
+}
+
+function pickTags() { 
+  return Array.from(new Set(Array.from({length:4}, ()=>sample(TAGS)))); 
+}
+
 function imgFor(seed) {
   return `https://images.unsplash.com/photo-${seed}?auto=format&fit=crop&w=1200&q=80`;
 }
 
-// Unique photos (no duplicates)
+// Unique photos per profile
 function generateProfiles(count = 12) {
   const profiles = [];
 
@@ -120,6 +126,7 @@ function renderDeck() {
 
     const chips = document.createElement("div");
     chips.className = "card__chips";
+
     p.tags.forEach((t) => {
       const c = document.createElement("span");
       c.className = "chip";
@@ -133,6 +140,7 @@ function renderDeck() {
 
     card.appendChild(img);
     card.appendChild(body);
+
     deckEl.appendChild(card);
   });
 
@@ -217,6 +225,10 @@ function attachCardInteraction() {
   const card = getTopCard();
   if (!card) return;
 
+  // 🔥 Reset double-tap state for new card
+  lastTap = 0;
+  moved = false;
+
   card.addEventListener("pointerdown", (e) => {
     card.setPointerCapture(e.pointerId);
     startX = e.clientX;
@@ -227,6 +239,7 @@ function attachCardInteraction() {
   card.addEventListener("pointermove", (e) => {
     const dx = Math.abs(e.clientX - startX);
     const dy = Math.abs(e.clientY - startY);
+
     if (dx > tapMoveThreshold || dy > tapMoveThreshold) {
       moved = true;
     }
