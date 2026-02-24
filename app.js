@@ -50,9 +50,14 @@ function imgFor(seed) {
   return `https://images.unsplash.com/photo-${seed}?auto=format&fit=crop&w=1200&q=80`;
 }
 
+// 🔥 Now each profile has multiple photos
 function generateProfiles(count = 12) {
   const profiles = [];
   for (let i = 0; i < count; i++) {
+    const photo1 = sample(UNSPLASH_SEEDS);
+    const photo2 = sample(UNSPLASH_SEEDS);
+    const photo3 = sample(UNSPLASH_SEEDS);
+
     profiles.push({
       id: `p_${i}_${Date.now().toString(36)}`,
       name: sample(FIRST_NAMES),
@@ -61,7 +66,12 @@ function generateProfiles(count = 12) {
       title: sample(JOBS),
       bio: sample(BIOS),
       tags: pickTags(),
-      img: imgFor(sample(UNSPLASH_SEEDS)),
+      photos: [
+        imgFor(photo1),
+        imgFor(photo2),
+        imgFor(photo3),
+      ],
+      photoIndex: 0
     });
   }
   return profiles;
@@ -82,13 +92,14 @@ function renderDeck() {
   deckEl.setAttribute("aria-busy", "true");
   deckEl.innerHTML = "";
 
-  profiles.forEach((p, idx) => {
+  profiles.forEach((p) => {
     const card = document.createElement("article");
     card.className = "card";
+    card.dataset.id = p.id;
 
     const img = document.createElement("img");
     img.className = "card__media";
-    img.src = p.img;
+    img.src = p.photos[p.photoIndex];
     img.alt = `${p.name} — profile photo`;
 
     const body = document.createElement("div");
@@ -125,6 +136,7 @@ function renderDeck() {
   });
 
   deckEl.removeAttribute("aria-busy");
+  attachCardInteraction();
 }
 
 function resetDeck() {
@@ -132,16 +144,102 @@ function resetDeck() {
   renderDeck();
 }
 
-// Controls (intentionally not implemented)
-likeBtn.addEventListener("click", () => {
-  console.log("Like clicked.");
-});
-nopeBtn.addEventListener("click", () => {
-  console.log("Nope clicked.");
-});
-superLikeBtn.addEventListener("click", () => {
-  console.log("Super Like clicked.");
-});
+// -------------------
+// Swipe + Double Tap Logic
+// -------------------
+
+let startX = 0;
+let startY = 0;
+let lastTap = 0;
+const threshold = 80;
+
+function getTopCard() {
+  return deckEl.querySelector(".card:last-child");
+}
+
+function removeTopCard(direction) {
+  const card = getTopCard();
+  if (!card) return;
+
+  card.style.transition = "transform 0.4s ease, opacity 0.4s ease";
+
+  if (direction === "right") {
+    card.style.transform = "translateX(500px) rotate(20deg)";
+  } else if (direction === "left") {
+    card.style.transform = "translateX(-500px) rotate(-20deg)";
+  } else if (direction === "up") {
+    card.style.transform = "translateY(-500px)";
+  }
+
+  card.style.opacity = "0";
+
+  setTimeout(() => {
+    card.remove();
+  }, 400);
+}
+
+function like() {
+  console.log("Liked");
+  removeTopCard("right");
+}
+
+function reject() {
+  console.log("Rejected");
+  removeTopCard("left");
+}
+
+function superLike() {
+  console.log("Super Liked");
+  removeTopCard("up");
+}
+
+// 🔥 Double tap now changes photo
+function nextPhoto(card) {
+  const profileId = card.dataset.id;
+  const profile = profiles.find(p => p.id === profileId);
+  if (!profile) return;
+
+  profile.photoIndex = (profile.photoIndex + 1) % profile.photos.length;
+  const img = card.querySelector(".card__media");
+  img.src = profile.photos[profile.photoIndex];
+}
+
+function attachCardInteraction() {
+  const card = getTopCard();
+  if (!card) return;
+
+  card.addEventListener("pointerdown", (e) => {
+    startX = e.clientX;
+    startY = e.clientY;
+
+    const now = Date.now();
+    if (now - lastTap < 300) {
+      nextPhoto(card);
+    }
+    lastTap = now;
+  });
+
+  card.addEventListener("pointerup", (e) => {
+    const deltaX = e.clientX - startX;
+    const deltaY = e.clientY - startY;
+
+    if (deltaX > threshold) {
+      like();
+    } else if (deltaX < -threshold) {
+      reject();
+    } else if (deltaY < -threshold) {
+      superLike();
+    }
+  });
+}
+
+// -------------------
+// Button Controls
+// -------------------
+
+likeBtn.addEventListener("click", like);
+nopeBtn.addEventListener("click", reject);
+superLikeBtn.addEventListener("click", superLike);
 shuffleBtn.addEventListener("click", resetDeck);
 
 // Boot
