@@ -50,10 +50,17 @@ function imgFor(seed) {
   return `https://images.unsplash.com/photo-${seed}?auto=format&fit=crop&w=1200&q=80`;
 }
 
-// Multiple photos per profile
+// Unique photos (no duplicates)
 function generateProfiles(count = 12) {
   const profiles = [];
+
   for (let i = 0; i < count; i++) {
+    const photos = UNSPLASH_SEEDS
+      .slice()
+      .sort(() => Math.random() - 0.5)
+      .slice(0, 3)
+      .map(imgFor);
+
     profiles.push({
       id: `p_${i}_${Date.now().toString(36)}`,
       name: sample(FIRST_NAMES),
@@ -62,14 +69,11 @@ function generateProfiles(count = 12) {
       title: sample(JOBS),
       bio: sample(BIOS),
       tags: pickTags(),
-      photos: [
-        imgFor(sample(UNSPLASH_SEEDS)),
-        imgFor(sample(UNSPLASH_SEEDS)),
-        imgFor(sample(UNSPLASH_SEEDS))
-      ],
+      photos,
       photoIndex: 0
     });
   }
+
   return profiles;
 }
 
@@ -83,6 +87,8 @@ const nopeBtn = document.getElementById("nopeBtn");
 const superLikeBtn = document.getElementById("superLikeBtn");
 
 let profiles = [];
+let isAnimating = false;
+let animationTimeout = null;
 
 function renderDeck() {
   deckEl.setAttribute("aria-busy", "true");
@@ -127,7 +133,6 @@ function renderDeck() {
 
     card.appendChild(img);
     card.appendChild(body);
-
     deckEl.appendChild(card);
   });
 
@@ -136,6 +141,12 @@ function renderDeck() {
 }
 
 function resetDeck() {
+  if (animationTimeout) {
+    clearTimeout(animationTimeout);
+    animationTimeout = null;
+  }
+
+  isAnimating = false;
   profiles = generateProfiles(12);
   renderDeck();
 }
@@ -146,8 +157,10 @@ function resetDeck() {
 let startX = 0;
 let startY = 0;
 let lastTap = 0;
-const threshold = 80;
-let isAnimating = false;   // ✅ Concurrency guard
+let moved = false;
+
+const swipeThreshold = 80;
+const tapMoveThreshold = 15;
 
 function getTopCard() {
   return deckEl.querySelector(".card:last-child");
@@ -155,8 +168,8 @@ function getTopCard() {
 
 function removeTopCard(direction) {
   const card = getTopCard();
+  if (!card || isAnimating) return;
 
-  if (!card || isAnimating) return;  // ✅ Prevent concurrent removals
   isAnimating = true;
 
   card.style.transition = "transform 0.4s ease, opacity 0.4s ease";
@@ -171,25 +184,22 @@ function removeTopCard(direction) {
 
   card.style.opacity = "0";
 
-  setTimeout(() => {
+  animationTimeout = setTimeout(() => {
     card.remove();
-    isAnimating = false;          // ✅ Release guard
-    attachCardInteraction();      // Reattach safely
+    isAnimating = false;
+    attachCardInteraction();
   }, 400);
 }
 
 function like() {
-  console.log("Liked");
   removeTopCard("right");
 }
 
 function reject() {
-  console.log("Rejected");
   removeTopCard("left");
 }
 
 function superLike() {
-  console.log("Super Liked");
   removeTopCard("up");
 }
 
@@ -209,15 +219,17 @@ function attachCardInteraction() {
 
   card.addEventListener("pointerdown", (e) => {
     card.setPointerCapture(e.pointerId);
-
     startX = e.clientX;
     startY = e.clientY;
+    moved = false;
+  });
 
-    const now = Date.now();
-    if (now - lastTap < 300) {
-      nextPhoto(card);
+  card.addEventListener("pointermove", (e) => {
+    const dx = Math.abs(e.clientX - startX);
+    const dy = Math.abs(e.clientY - startY);
+    if (dx > tapMoveThreshold || dy > tapMoveThreshold) {
+      moved = true;
     }
-    lastTap = now;
   });
 
   card.addEventListener("pointerup", (e) => {
@@ -225,12 +237,21 @@ function attachCardInteraction() {
 
     const deltaX = e.clientX - startX;
     const deltaY = e.clientY - startY;
+    const now = Date.now();
 
-    if (deltaX > threshold) {
+    // Double tap only if minimal movement
+    if (!moved) {
+      if (now - lastTap < 300) {
+        nextPhoto(card);
+      }
+      lastTap = now;
+    }
+
+    if (deltaX > swipeThreshold) {
       like();
-    } else if (deltaX < -threshold) {
+    } else if (deltaX < -swipeThreshold) {
       reject();
-    } else if (deltaY < -threshold) {
+    } else if (deltaY < -swipeThreshold) {
       superLike();
     }
   });
