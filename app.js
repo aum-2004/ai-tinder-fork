@@ -147,6 +147,7 @@ let startX = 0;
 let startY = 0;
 let lastTap = 0;
 const threshold = 80;
+let isAnimating = false;   // ✅ Concurrency guard
 
 function getTopCard() {
   return deckEl.querySelector(".card:last-child");
@@ -154,7 +155,9 @@ function getTopCard() {
 
 function removeTopCard(direction) {
   const card = getTopCard();
-  if (!card) return;
+
+  if (!card || isAnimating) return;  // ✅ Prevent concurrent removals
+  isAnimating = true;
 
   card.style.transition = "transform 0.4s ease, opacity 0.4s ease";
 
@@ -170,7 +173,8 @@ function removeTopCard(direction) {
 
   setTimeout(() => {
     card.remove();
-    attachCardInteraction();   // ✅ Reattach to next card
+    isAnimating = false;          // ✅ Release guard
+    attachCardInteraction();      // Reattach safely
   }, 400);
 }
 
@@ -204,7 +208,7 @@ function attachCardInteraction() {
   if (!card) return;
 
   card.addEventListener("pointerdown", (e) => {
-    card.setPointerCapture(e.pointerId);   // ✅ Capture pointer
+    card.setPointerCapture(e.pointerId);
 
     startX = e.clientX;
     startY = e.clientY;
@@ -217,7 +221,7 @@ function attachCardInteraction() {
   });
 
   card.addEventListener("pointerup", (e) => {
-    card.releasePointerCapture(e.pointerId);  // ✅ Release capture
+    card.releasePointerCapture(e.pointerId);
 
     const deltaX = e.clientX - startX;
     const deltaY = e.clientY - startY;
