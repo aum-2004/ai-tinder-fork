@@ -24,7 +24,7 @@ const PORT = process.env.PORT || 3000;
 
 // ─── Database setup ───────────────────────────────────────────────────────────
 
-const DB_PATH = path.join(__dirname, "tinder.db");
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, "tinder.db");
 const db = new Database(DB_PATH);
 
 // Enable WAL mode for better concurrent read performance
@@ -227,10 +227,14 @@ process.on("SIGTERM", () => { db.close(); process.exit(0); });
 
 // ─── Boot ─────────────────────────────────────────────────────────────────────
 
-app.listen(PORT, () => {
-    console.log(`\n🔥 AI-Tinder backend  →  http://localhost:${PORT}`);
-    console.log(`   POST   /api/likes          record a like`);
-    console.log(`   GET    /api/matches        poll for new matches`);
-    console.log(`   GET    /api/likes          inspect the likes DB`);
-    console.log(`   DELETE /api/likes/:id      remove a like\n`);
-});
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`\n🔥 AI-Tinder backend  →  http://localhost:${PORT}`);
+        console.log(`   POST   /api/likes          record a like`);
+        console.log(`   GET    /api/matches        poll for new matches`);
+        console.log(`   GET    /api/likes          inspect the likes DB`);
+        console.log(`   DELETE /api/likes/:id      remove a like\n`);
+    });
+}
+
+module.exports = app;
